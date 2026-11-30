@@ -1,11 +1,6 @@
 const { kmeans } = require("ml-kmeans");
 const { getDistanceKm: getDistance } = require("../utils/geo");
 
-function normalize(value, max) {
-  if (!max || max <= 0) return 0;
-  return Math.max(0, Math.min(value / max, 1));
-}
-
 function safeArray(value) {
   return Array.isArray(value) ? value : [];
 }
@@ -18,156 +13,6 @@ function scheduleDays(schedule) {
   return safeArray(schedule)
     .map((s) => s?.day?.toLowerCase()?.slice(0, 3))
     .filter(Boolean);
-}
-
-function buildJobFeatures(job, worker, query = "") {
-  const workerSkills = lowerArray(worker?.skills);
-  const jobSkills = lowerArray(job?.skills);
-  const q = String(query).toLowerCase().trim();
-
-  const matchedSkills = jobSkills.filter((skill) =>
-    workerSkills.includes(skill),
-  );
-  const exactSkillMatch =
-    jobSkills.length > 0 ? matchedSkills.length / jobSkills.length : 0;
-
-  const querySkillMatch = q
-    ? jobSkills.some((skill) => skill.includes(q))
-      ? 1
-      : 0
-    : 0;
-
-  const jobDays = scheduleDays(job?.schedule);
-  const matchedDays = jobDays.filter(
-    (day) => worker?.availability?.[day] !== "-",
-  );
-  const scheduleMatch =
-    jobDays.length > 0 ? matchedDays.length / jobDays.length : 0;
-
-  let proximityMatch = 0;
-  if (
-    worker?.coordinates?.latitude != null &&
-    worker?.coordinates?.longitude != null &&
-    job?.coordinates?.latitude != null &&
-    job?.coordinates?.longitude != null
-  ) {
-    const distance = getDistance(
-      worker.coordinates.latitude,
-      worker.coordinates.longitude,
-      job.coordinates.latitude,
-      job.coordinates.longitude,
-    );
-    proximityMatch = Math.max(0, 1 - distance / 20);
-  }
-
-  const payScore = normalize(job?.pay || 0, 5000);
-
-  return {
-    exactSkillMatch,
-    querySkillMatch,
-    scheduleMatch,
-    proximityMatch,
-    payScore,
-  };
-}
-
-function buildWorkerFeatures(user, client, query = "") {
-  const workerSkills = lowerArray(user?.skills);
-  const q = String(query).toLowerCase().trim();
-
-  const querySkillMatch = q
-    ? workerSkills.some((skill) => skill.includes(q))
-      ? 1
-      : 0
-    : 0;
-
-  const exactSkillMatch =
-    client?.skills?.length > 0
-      ? workerSkills.filter((skill) =>
-          lowerArray(client.skills).includes(skill),
-        ).length / lowerArray(client.skills).length
-      : 0;
-
-  const availableDays =
-    ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].filter(
-      (day) => user?.availability?.[day] && user.availability[day] !== "-",
-    ).length / 7;
-
-  let proximityMatch = 0;
-  if (
-    client?.coordinates?.latitude != null &&
-    client?.coordinates?.longitude != null &&
-    user?.coordinates?.latitude != null &&
-    user?.coordinates?.longitude != null
-  ) {
-    const distance = getDistance(
-      client.coordinates.latitude,
-      client.coordinates.longitude,
-      user.coordinates.latitude,
-      user.coordinates.longitude,
-    );
-    proximityMatch = Math.max(0, 1 - distance / 20);
-  }
-
-  const jobsDoneScore = normalize(user?.jobsDone || 0, 50);
-
-  return {
-    exactSkillMatch,
-    querySkillMatch,
-    scheduleMatch: availableDays,
-    proximityMatch,
-    payScore: jobsDoneScore,
-  };
-}
-
-function featureObjectToVector(features) {
-  return [
-    features.exactSkillMatch,
-    features.querySkillMatch,
-    features.scheduleMatch,
-    features.proximityMatch,
-    features.payScore,
-  ];
-}
-
-function computePriorityScore(features) {
-  return (
-    features.exactSkillMatch * 0.45 +
-    features.querySkillMatch * 0.25 +
-    features.scheduleMatch * 0.15 +
-    features.proximityMatch * 0.1 +
-    features.payScore * 0.05
-  );
-}
-
-function clusterItems(items, featureBuilder, k = 3) {
-  if (!Array.isArray(items) || items.length === 0) return [];
-
-  const enriched = items.map((item) => {
-    const features = featureBuilder(item);
-    return {
-      item,
-      features,
-      vector: featureObjectToVector(features),
-      score: computePriorityScore(features),
-      cluster: 0,
-    };
-  });
-
-  if (enriched.length <= 2) {
-    return enriched.sort((a, b) => b.score - a.score);
-  }
-
-  const clusterCount = Math.min(k, enriched.length);
-  const data = enriched.map((entry) => entry.vector);
-  const result = kmeans(data, clusterCount);
-
-  return enriched
-    .map((entry, index) => ({
-      ...entry,
-      cluster: result.clusters[index],
-    }))
-    .sort((a, b) => b.score - a.score);
 }
 
 // ---------------------------------------------------------------------------
@@ -350,6 +195,60 @@ function rankWorkersForClient(workers, client, query = "") {
   return finishRanking(rows, WORKER_WEIGHTS, keys);
 }
 
+/**
+ * A client browsing WORKER POSTS (a worker offering their availability).
+ * A worker post is ranked with the same rule as a worker profile
+ * ("Searching a Worker"): the poster's jobs done, completion rate and rating
+ * come from the poster's profile. With no query, the Query factor is the share
+ * of the post's skills that the client's own skills contain.
+ */
+function rankWorkerPostsForClient(posts, client, query = "") {
+  const keys = ["query", "jobsDone", "proximity", "completion", "rating"];
+  const q = String(query).trim();
+
+  const base = posts.map((post) => {
+    let queryScore;
+    if (q) {
+      queryScore = skillMatchesText(post?.skills, q);
+    } else {
+      const postSkills = lowerArray(post?.skills);
+      const mine = lowerArray(client?.skills);
+      queryScore =
+        postSkills.length > 0
+          ? postSkills.filter((s) => mine.includes(s)).length /
+            postSkills.length
+          : 0;
+    }
+
+    // The post's own GPS position, or the poster's profile position if missing.
+    const place =
+      post?.coordinates?.latitude != null ? post : post?.postedBy || {};
+
+    return {
+      query: queryScore,
+      proximity: proximityScore(client, place),
+      jobsDone: toNumber(post?.postedBy?.jobsDone),
+      completion: toNumber(post?.postedBy?.jobCompletion),
+      rating: toNumber(post?.postedBy?.workerRating),
+    };
+  });
+
+  const jobsDone = relativeTo(base.map((b) => b.jobsDone));
+  const completion = relativeTo(base.map((b) => b.completion));
+  const rating = relativeTo(base.map((b) => b.rating));
+
+  const rows = posts.map((item, i) => ({
+    item,
+    parts: {
+      ...base[i],
+      jobsDone: jobsDone[i],
+      completion: completion[i],
+      rating: rating[i],
+    },
+  }));
+  return finishRanking(rows, WORKER_WEIGHTS, keys);
+}
+
 function filterJobsBySkill(jobs, query = "") {
   const q = String(query).toLowerCase().trim();
   if (!q) return jobs;
@@ -384,68 +283,13 @@ function filterWorkersBySkill(workers, query = "") {
   });
 }
 
-function buildWorkerPostFeatures(post, client, query = "") {
-  const clientSkills = lowerArray(client?.skills);
-  const postSkills = lowerArray(post?.skills);
-  const q = String(query).toLowerCase().trim();
-
-  const matchedSkills = postSkills.filter((skill) =>
-    clientSkills.includes(skill),
-  );
-  const exactSkillMatch =
-    postSkills.length > 0 ? matchedSkills.length / postSkills.length : 0;
-
-  const querySkillMatch = q
-    ? postSkills.some((skill) => skill.includes(q))
-      ? 1
-      : 0
-    : 0;
-
-  const postDays = scheduleDays(post?.schedule);
-  const matchedDays = postDays.filter(
-    (day) => client?.availability?.[day] !== "-",
-  );
-  const scheduleMatch =
-    postDays.length > 0 ? matchedDays.length / postDays.length : 0;
-
-  let proximityMatch = 0;
-  if (
-    client?.coordinates?.latitude != null &&
-    client?.coordinates?.longitude != null &&
-    post?.coordinates?.latitude != null &&
-    post?.coordinates?.longitude != null
-  ) {
-    const distance = getDistance(
-      client.coordinates.latitude,
-      client.coordinates.longitude,
-      post.coordinates.latitude,
-      post.coordinates.longitude,
-    );
-    proximityMatch = Math.max(0, 1 - distance / 20);
-  }
-
-  const payScore = normalize(post?.pay || 0, 5000);
-
-  return {
-    exactSkillMatch,
-    querySkillMatch,
-    scheduleMatch,
-    proximityMatch,
-    payScore,
-  };
-}
-
 module.exports = {
   rankJobsForWorker,
   rankWorkersForClient,
+  rankWorkerPostsForClient,
   JOB_WEIGHTS,
   WORKER_WEIGHTS,
   MAX_DISTANCE_KM,
-  buildJobFeatures,
-  buildWorkerFeatures,
-  buildWorkerPostFeatures,
-  computePriorityScore,
-  clusterItems,
   filterJobsBySkill,
   filterWorkersBySkill,
 };

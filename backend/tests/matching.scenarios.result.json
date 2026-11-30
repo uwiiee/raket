@@ -1,0 +1,877 @@
+[
+  {
+    "no": 1,
+    "name": "Query match decides the order",
+    "tested": "Query \"plumbing\". A job with the skill ranks above jobs that only mention it in the description; a job without it is filtered out.",
+    "ids": [
+      "A",
+      "B",
+      "C"
+    ],
+    "expected": [
+      "A",
+      "B",
+      "C"
+    ],
+    "correct": true,
+    "orderOk": true,
+    "scoresOk": true,
+    "orderRuns": 30,
+    "numberings": 4,
+    "groupings": 1,
+    "points": [
+      {
+        "id": "A",
+        "percent": 99.3,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 5
+        }
+      },
+      {
+        "id": "B",
+        "percent": 54.3,
+        "breakdown": {
+          "query": 0,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 5
+        }
+      },
+      {
+        "id": "C",
+        "percent": 51.8,
+        "breakdown": {
+          "query": 0,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 2.5
+        }
+      }
+    ]
+  },
+  {
+    "no": 2,
+    "name": "Schedule decides the order",
+    "tested": "Jobs whose days are all, two-thirds, half, or none available to the worker. More available days ranks first.",
+    "ids": [
+      "S1",
+      "S2",
+      "S4",
+      "S3"
+    ],
+    "expected": [
+      "S1",
+      "S2",
+      "S4",
+      "S3"
+    ],
+    "correct": true,
+    "orderOk": true,
+    "scoresOk": true,
+    "orderRuns": 30,
+    "numberings": 6,
+    "groupings": 1,
+    "points": [
+      {
+        "id": "S1",
+        "percent": 99.3,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 5
+        }
+      },
+      {
+        "id": "S2",
+        "percent": 90.9,
+        "breakdown": {
+          "query": 45,
+          "schedule": 16.7,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 5
+        }
+      },
+      {
+        "id": "S4",
+        "percent": 86.8,
+        "breakdown": {
+          "query": 45,
+          "schedule": 12.5,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 5
+        }
+      },
+      {
+        "id": "S3",
+        "percent": 74.3,
+        "breakdown": {
+          "query": 45,
+          "schedule": 0,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 5
+        }
+      }
+    ]
+  },
+  {
+    "no": 3,
+    "name": "Proximity decides the order (job search)",
+    "tested": "Jobs 1, 8, 15, and 25 km away. The nearest ranks first; at 25 km the proximity score is zero.",
+    "ids": [
+      "P1",
+      "P2",
+      "P3",
+      "P4"
+    ],
+    "expected": [
+      "P1",
+      "P2",
+      "P3",
+      "P4"
+    ],
+    "correct": true,
+    "orderOk": true,
+    "scoresOk": true,
+    "orderRuns": 30,
+    "numberings": 6,
+    "groupings": 2,
+    "points": [
+      {
+        "id": "P1",
+        "percent": 99.3,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 5
+        }
+      },
+      {
+        "id": "P2",
+        "percent": 94,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 9,
+          "hires": 10,
+          "pay": 5
+        }
+      },
+      {
+        "id": "P3",
+        "percent": 88.8,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 3.8,
+          "hires": 10,
+          "pay": 5
+        }
+      },
+      {
+        "id": "P4",
+        "percent": 85,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 0,
+          "hires": 10,
+          "pay": 5
+        }
+      }
+    ]
+  },
+  {
+    "no": 4,
+    "name": "Client hires record decides the order",
+    "tested": "Clients with 100, 50, 10, and 0 hires. The highest hires record ranks first.",
+    "ids": [
+      "H1",
+      "H2",
+      "H3",
+      "H4"
+    ],
+    "expected": [
+      "H1",
+      "H2",
+      "H3",
+      "H4"
+    ],
+    "correct": true,
+    "orderOk": true,
+    "scoresOk": true,
+    "orderRuns": 30,
+    "numberings": 4,
+    "groupings": 1,
+    "points": [
+      {
+        "id": "H1",
+        "percent": 99.3,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 5
+        }
+      },
+      {
+        "id": "H2",
+        "percent": 94.3,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 5,
+          "pay": 5
+        }
+      },
+      {
+        "id": "H3",
+        "percent": 90.3,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 1,
+          "pay": 5
+        }
+      },
+      {
+        "id": "H4",
+        "percent": 89.3,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 0,
+          "pay": 5
+        }
+      }
+    ]
+  },
+  {
+    "no": 5,
+    "name": "Pay decides the order",
+    "tested": "Jobs paying 4,500, 2,500, 1,000, and 200 pesos. The highest pay ranks first.",
+    "ids": [
+      "Y1",
+      "Y2",
+      "Y3",
+      "Y4"
+    ],
+    "expected": [
+      "Y1",
+      "Y2",
+      "Y3",
+      "Y4"
+    ],
+    "correct": true,
+    "orderOk": true,
+    "scoresOk": true,
+    "orderRuns": 30,
+    "numberings": 4,
+    "groupings": 1,
+    "points": [
+      {
+        "id": "Y1",
+        "percent": 99.3,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 5
+        }
+      },
+      {
+        "id": "Y2",
+        "percent": 97,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 2.8
+        }
+      },
+      {
+        "id": "Y3",
+        "percent": 95.4,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 1.1
+        }
+      },
+      {
+        "id": "Y4",
+        "percent": 94.5,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 0.2
+        }
+      }
+    ]
+  },
+  {
+    "no": 6,
+    "name": "Weights: query and schedule beat the other three",
+    "tested": "A job with a query match and a full schedule but far, no hires, and no pay (70) against one that has only the other three (30) and one with a query match alone (45).",
+    "ids": [
+      "X",
+      "Z",
+      "Y"
+    ],
+    "expected": [
+      "X",
+      "Z",
+      "Y"
+    ],
+    "correct": true,
+    "orderOk": true,
+    "scoresOk": true,
+    "orderRuns": 30,
+    "numberings": 5,
+    "groupings": 1,
+    "points": [
+      {
+        "id": "X",
+        "percent": 70,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 0,
+          "hires": 0,
+          "pay": 0
+        }
+      },
+      {
+        "id": "Z",
+        "percent": 45,
+        "breakdown": {
+          "query": 45,
+          "schedule": 0,
+          "proximity": 0,
+          "hires": 0,
+          "pay": 0
+        }
+      },
+      {
+        "id": "Y",
+        "percent": 30,
+        "breakdown": {
+          "query": 0,
+          "schedule": 0,
+          "proximity": 15,
+          "hires": 10,
+          "pay": 5
+        }
+      }
+    ]
+  },
+  {
+    "no": 7,
+    "name": "Worker search (query = cook): filter, then rank",
+    "tested": "Worker search with keyword \"cook\". A non-matching worker is filtered out; the rest rank by jobs done.",
+    "ids": [
+      "W1",
+      "W2",
+      "W3"
+    ],
+    "expected": [
+      "W1",
+      "W2",
+      "W3"
+    ],
+    "correct": true,
+    "orderOk": true,
+    "scoresOk": true,
+    "orderRuns": 30,
+    "numberings": 4,
+    "groupings": 1,
+    "points": [
+      {
+        "id": "W1",
+        "percent": 99.3,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 25,
+          "proximity": 14.3,
+          "completion": 10,
+          "rating": 5
+        }
+      },
+      {
+        "id": "W2",
+        "percent": 84.3,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 10,
+          "proximity": 14.3,
+          "completion": 10,
+          "rating": 5
+        }
+      },
+      {
+        "id": "W3",
+        "percent": 76.8,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 2.5,
+          "proximity": 14.3,
+          "completion": 10,
+          "rating": 5
+        }
+      }
+    ]
+  },
+  {
+    "no": 8,
+    "name": "Jobs done decides the order",
+    "tested": "Workers with 100, 50, 20, and 0 jobs done. The highest ranks first.",
+    "ids": [
+      "D1",
+      "D2",
+      "D3",
+      "D4"
+    ],
+    "expected": [
+      "D1",
+      "D2",
+      "D3",
+      "D4"
+    ],
+    "correct": true,
+    "orderOk": true,
+    "scoresOk": true,
+    "orderRuns": 30,
+    "numberings": 6,
+    "groupings": 2,
+    "points": [
+      {
+        "id": "D1",
+        "percent": 99.3,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 25,
+          "proximity": 14.3,
+          "completion": 10,
+          "rating": 5
+        }
+      },
+      {
+        "id": "D2",
+        "percent": 86.8,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 12.5,
+          "proximity": 14.3,
+          "completion": 10,
+          "rating": 5
+        }
+      },
+      {
+        "id": "D3",
+        "percent": 79.3,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 5,
+          "proximity": 14.3,
+          "completion": 10,
+          "rating": 5
+        }
+      },
+      {
+        "id": "D4",
+        "percent": 74.3,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 0,
+          "proximity": 14.3,
+          "completion": 10,
+          "rating": 5
+        }
+      }
+    ]
+  },
+  {
+    "no": 9,
+    "name": "Proximity decides the order (worker search)",
+    "tested": "Workers 1, 8, 15, and 25 km from the client. The nearest ranks first.",
+    "ids": [
+      "L1",
+      "L2",
+      "L3",
+      "L4"
+    ],
+    "expected": [
+      "L1",
+      "L2",
+      "L3",
+      "L4"
+    ],
+    "correct": true,
+    "orderOk": true,
+    "scoresOk": true,
+    "orderRuns": 30,
+    "numberings": 5,
+    "groupings": 2,
+    "points": [
+      {
+        "id": "L1",
+        "percent": 99.3,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 25,
+          "proximity": 14.3,
+          "completion": 10,
+          "rating": 5
+        }
+      },
+      {
+        "id": "L2",
+        "percent": 94,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 25,
+          "proximity": 9,
+          "completion": 10,
+          "rating": 5
+        }
+      },
+      {
+        "id": "L3",
+        "percent": 88.8,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 25,
+          "proximity": 3.8,
+          "completion": 10,
+          "rating": 5
+        }
+      },
+      {
+        "id": "L4",
+        "percent": 85,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 25,
+          "proximity": 0,
+          "completion": 10,
+          "rating": 5
+        }
+      }
+    ]
+  },
+  {
+    "no": 10,
+    "name": "Jobs completion percentage decides the order",
+    "tested": "Workers with 100%, 80%, 50%, and 0% completion. The highest ranks first.",
+    "ids": [
+      "C1",
+      "C2",
+      "C3",
+      "C4"
+    ],
+    "expected": [
+      "C1",
+      "C2",
+      "C3",
+      "C4"
+    ],
+    "correct": true,
+    "orderOk": true,
+    "scoresOk": true,
+    "orderRuns": 30,
+    "numberings": 5,
+    "groupings": 2,
+    "points": [
+      {
+        "id": "C1",
+        "percent": 99.3,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 25,
+          "proximity": 14.3,
+          "completion": 10,
+          "rating": 5
+        }
+      },
+      {
+        "id": "C2",
+        "percent": 97.3,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 25,
+          "proximity": 14.3,
+          "completion": 8,
+          "rating": 5
+        }
+      },
+      {
+        "id": "C3",
+        "percent": 94.3,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 25,
+          "proximity": 14.3,
+          "completion": 5,
+          "rating": 5
+        }
+      },
+      {
+        "id": "C4",
+        "percent": 89.3,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 25,
+          "proximity": 14.3,
+          "completion": 0,
+          "rating": 5
+        }
+      }
+    ]
+  },
+  {
+    "no": 11,
+    "name": "Rating decides the order",
+    "tested": "Workers rated 5, 4, 2.5, and 0. The highest rating ranks first.",
+    "ids": [
+      "R1",
+      "R2",
+      "R3",
+      "R4"
+    ],
+    "expected": [
+      "R1",
+      "R2",
+      "R3",
+      "R4"
+    ],
+    "correct": true,
+    "orderOk": true,
+    "scoresOk": true,
+    "orderRuns": 30,
+    "numberings": 4,
+    "groupings": 1,
+    "points": [
+      {
+        "id": "R1",
+        "percent": 99.3,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 25,
+          "proximity": 14.3,
+          "completion": 10,
+          "rating": 5
+        }
+      },
+      {
+        "id": "R2",
+        "percent": 98.3,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 25,
+          "proximity": 14.3,
+          "completion": 10,
+          "rating": 4
+        }
+      },
+      {
+        "id": "R3",
+        "percent": 96.8,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 25,
+          "proximity": 14.3,
+          "completion": 10,
+          "rating": 2.5
+        }
+      },
+      {
+        "id": "R4",
+        "percent": 94.3,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 25,
+          "proximity": 14.3,
+          "completion": 10,
+          "rating": 0
+        }
+      }
+    ]
+  },
+  {
+    "no": 12,
+    "name": "Worker-post list (client side)",
+    "tested": "Suggested worker posts, no query. The post with the client's skill, best record, and nearest location ranks first.",
+    "ids": [
+      "P1",
+      "P2",
+      "P3"
+    ],
+    "expected": [
+      "P1",
+      "P2",
+      "P3"
+    ],
+    "correct": true,
+    "orderOk": true,
+    "scoresOk": true,
+    "orderRuns": 30,
+    "numberings": 4,
+    "groupings": 1,
+    "points": [
+      {
+        "id": "P1",
+        "percent": 99.3,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 25,
+          "proximity": 14.3,
+          "completion": 10,
+          "rating": 5
+        }
+      },
+      {
+        "id": "P2",
+        "percent": 81.8,
+        "breakdown": {
+          "query": 45,
+          "jobsDone": 12.5,
+          "proximity": 11.3,
+          "completion": 9,
+          "rating": 4
+        }
+      },
+      {
+        "id": "P3",
+        "percent": 54.3,
+        "breakdown": {
+          "query": 0,
+          "jobsDone": 25,
+          "proximity": 14.3,
+          "completion": 10,
+          "rating": 5
+        }
+      }
+    ]
+  },
+  {
+    "no": 13,
+    "name": "Only 2 results (clustering is skipped)",
+    "tested": "Only two results. Clustering is skipped and the results are sorted by score.",
+    "ids": [
+      "O1",
+      "O2"
+    ],
+    "expected": [
+      "O1",
+      "O2"
+    ],
+    "correct": true,
+    "orderOk": true,
+    "scoresOk": true,
+    "orderRuns": 30,
+    "numberings": 1,
+    "groupings": 1,
+    "points": [
+      {
+        "id": "O1",
+        "percent": 99.3,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 5
+        }
+      },
+      {
+        "id": "O2",
+        "percent": 95.1,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 0.8
+        }
+      }
+    ]
+  },
+  {
+    "no": 14,
+    "name": "Two identical jobs (tie)",
+    "tested": "Two identical jobs and one lower-paying job. Equal scores keep their original order.",
+    "ids": [
+      "T1",
+      "T2",
+      "T3"
+    ],
+    "expected": [
+      "T1",
+      "T2",
+      "T3"
+    ],
+    "correct": true,
+    "orderOk": true,
+    "scoresOk": true,
+    "orderRuns": 30,
+    "numberings": 2,
+    "groupings": 1,
+    "points": [
+      {
+        "id": "T1",
+        "percent": 99.3,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 5
+        }
+      },
+      {
+        "id": "T2",
+        "percent": 99.3,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 5
+        }
+      },
+      {
+        "id": "T3",
+        "percent": 96.3,
+        "breakdown": {
+          "query": 45,
+          "schedule": 25,
+          "proximity": 14.3,
+          "hires": 10,
+          "pay": 2
+        }
+      }
+    ]
+  }
+]

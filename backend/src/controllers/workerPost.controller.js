@@ -3,9 +3,8 @@ const User = require("../models/User");
 const Activity = require("../models/Activity");
 const Conversation = require("../models/Conversation");
 const {
-  buildWorkerPostFeatures,
   rankWorkersForClient,
-  clusterItems,
+  rankWorkerPostsForClient,
   filterJobsBySkill,
   filterWorkersBySkill,
 } = require("../services/matching.service");
@@ -44,23 +43,22 @@ async function createWorkerPost(req, res) {
 async function getSuggestedWorkerPosts(req, res) {
   try {
     const client = await User.findById(req.user.userId);
+    // The poster's performance records are needed to score each post.
     const posts = await WorkerPost.find({ status: "open" }).populate(
       "postedBy",
-      "name location jobsDone",
+      "name location coordinates jobsDone jobCompletion workerRating",
     );
 
-    const clustered = clusterItems(
-      posts,
-      (post) => buildWorkerPostFeatures(post, client),
-      3,
-    );
+    const ranked = rankWorkerPostsForClient(posts, client);
 
     res.json(
-      clustered.map((entry) => ({
+      ranked.map((entry) => ({
         ...entry.item.toObject(),
         postType: "workerPost",
         cluster: entry.cluster,
         score: entry.score,
+        matchPercent: entry.matchPercent,
+        scoreBreakdown: entry.breakdown,
       })),
     );
   } catch (err) {
@@ -74,22 +72,20 @@ async function searchWorkerPosts(req, res) {
     const client = await User.findById(req.user.userId);
     const posts = await WorkerPost.find({ status: "open" }).populate(
       "postedBy",
-      "name location jobsDone",
+      "name location coordinates jobsDone jobCompletion workerRating",
     );
 
     const filtered = filterJobsBySkill(posts, query);
-    const clustered = clusterItems(
-      filtered,
-      (post) => buildWorkerPostFeatures(post, client, query),
-      3,
-    );
+    const ranked = rankWorkerPostsForClient(filtered, client, query);
 
     res.json(
-      clustered.map((entry) => ({
+      ranked.map((entry) => ({
         ...entry.item.toObject(),
         postType: "workerPost",
         cluster: entry.cluster,
         score: entry.score,
+        matchPercent: entry.matchPercent,
+        scoreBreakdown: entry.breakdown,
       })),
     );
   } catch (err) {
