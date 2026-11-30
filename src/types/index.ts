@@ -89,11 +89,10 @@ export type Conversation = {
 };
 
 export type MessageType =
-  | "text"
-  | "application"
-  | "negotiation"
-  | "hire_request"
-  | "system";
+  "text" | "application" | "negotiation" | "hire_request" | "system";
+
+/** How satisfied one side was with the other when finishing a deal. */
+export type Satisfaction = "satisfied" | "unsatisfied";
 
 export type ApplicationData = {
   skills?: string[];
@@ -108,6 +107,9 @@ export type ApplicationData = {
   workerLocation?: string;
   employerNote?: string;
   actorName?: string;
+  /** The job / availability post this card is about. */
+  postId?: string;
+  satisfaction?: Satisfaction;
 };
 
 export type Message = {

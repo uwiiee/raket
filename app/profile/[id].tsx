@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from "expo-router";
-import React from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import React, { useCallback } from "react";
 import {
   ActivityIndicator,
   RefreshControl,
@@ -25,9 +25,16 @@ import { colors, spacing } from "../../src/theme/theme";
 export default function ViewProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user: me } = useAuthContext();
-  const { user, reviews, activities, loading, refreshing, refresh } =
+  const { user, reviews, activities, loading, refreshing, refresh, reload } =
     useViewProfile(String(id));
   const postActions = usePostActions(me);
+
+  // Re-fetch whenever this screen is shown again (e.g. coming back from a chat).
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload]),
+  );
 
   return (
     <ScreenContainer>

@@ -1,62 +1,63 @@
 const Activity = require("../models/Activity");
-const Job = require("../models/Job");
 const Review = require("../models/Review");
 const User = require("../models/User");
 
-/** Recomputes a user's stats as a WORKER (jobsDone / jobCompletion) from their Activity ledger. */
-async function refreshWorkerStats(workerId) {
-  const completed = await Activity.countDocuments({
-    user: workerId,
-    type: "completed",
-  });
-  const notCompleted = await Activity.countDocuments({
-    user: workerId,
-    type: "not_completed",
-  });
-  const total = completed + notCompleted;
-  const completion = total > 0 ? Math.round((completed / total) * 100) : 100;
+// An Activity's `type` marks which side of the transaction the record belongs to.
+// (Worker side: hired by a job poster, or advertising their own availability.
+//  Client side: posted a job, or hired from a worker's availability post.)
+const WORKER_TYPES = ["got_hired", "posted_worker"];
+const CLIENT_TYPES = ["posted_job", "hired"];
 
+// Credit a single deal adds to the person who was rated.
+const CREDIT = {
+  satisfied: 100,
+  unsatisfied: 50,
+  // values from an earlier version of the app, so old records still count sensibly
+  completed: 100,
+  not_completed: 0,
+};
+
+/**
+ * For one side of the app (worker or client): how many deals were finished,
+ * and the average credit across them. Only records where the OTHER party has
+ * given a verdict count; a cancelled or unrated deal adds nothing.
+ */
+async function summarize(userId, types) {
+  const counts = {};
+  for (const outcome of Object.keys(CREDIT)) {
+    counts[outcome] = await Activity.countDocuments({
+      user: userId,
+      type: { $in: types },
+      outcome,
+    });
+  }
+  const rated = Object.values(counts).reduce((a, b) => a + b, 0);
+  const points = Object.entries(counts).reduce(
+    (sum, [outcome, n]) => sum + CREDIT[outcome] * n,
+    0,
+  );
+  const finished = rated - counts.not_completed;
+  const completion = rated > 0 ? Math.round(points / rated) : 100;
+  return { finished, completion };
+}
+
+/** A user's stats as a WORKER: jobsDone / jobCompletion, driven by their clients' verdicts. */
+async function refreshWorkerStats(workerId) {
+  const { finished, completion } = await summarize(workerId, WORKER_TYPES);
   await User.findByIdAndUpdate(workerId, {
-    jobsDone: completed,
+    jobsDone: finished,
     jobCompletion: completion,
   });
 }
 
-/**
- * Recomputes a user's stats as a CLIENT (transactionCompletion), combining:
- *  - jobs they posted (ground truth: Job.status), and
- *  - worker posts they hired from (tracked via their own Activity record on that hire).
- */
+/** A user's stats as a CLIENT: hires / transactionCompletion, driven by the workers' verdicts. */
 async function refreshClientStats(clientId) {
-  const completedJobs = await Job.countDocuments({
-    postedBy: clientId,
-    status: "completed",
+  const { finished, completion } = await summarize(clientId, CLIENT_TYPES);
+  await User.findByIdAndUpdate(clientId, {
+    hires: finished,
+    transactionCompletion: completion,
   });
-  const notCompletedJobs = await Job.countDocuments({
-    postedBy: clientId,
-    status: "not_completed",
-  });
-
-  const completedHires = await Activity.countDocuments({
-    user: clientId,
-    type: "completed",
-    workerPostRef: { $ne: null },
-  });
-  const notCompletedHires = await Activity.countDocuments({
-    user: clientId,
-    type: "not_completed",
-    workerPostRef: { $ne: null },
-  });
-
-  const completed = completedJobs + completedHires;
-  const notCompleted = notCompletedJobs + notCompletedHires;
-  const total = completed + notCompleted;
-  const completion = total > 0 ? Math.round((completed / total) * 100) : 100;
-
-  await User.findByIdAndUpdate(clientId, { transactionCompletion: completion });
 }
-
-module.exports = { refreshWorkerStats, refreshClientStats, refreshRatingStats };
 
 /**
  * Recomputes a user's average star rating in a given role (worker or client)
@@ -77,3 +78,5 @@ async function refreshRatingStats(userId, role) {
     await User.findByIdAndUpdate(userId, { clientRating: rounded });
   }
 }
+
+module.exports = { refreshWorkerStats, refreshClientStats, refreshRatingStats };

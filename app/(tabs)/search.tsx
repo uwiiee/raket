@@ -19,9 +19,11 @@ import {
 } from "../../src/components/ui";
 import { useAuthContext } from "../../src/context/AuthContext";
 import { usePostActions } from "../../src/hooks/usePostActions";
-import { useSearch } from "../../src/hooks/useSearch";
+import { SearchTab, useSearch } from "../../src/hooks/useSearch";
 import { colors, radius, spacing, typography } from "../../src/theme/theme";
 import { User } from "../../src/types";
+
+const TABS: SearchTab[] = ["Jobs", "Workers"];
 
 export default function SearchScreen() {
   const { user } = useAuthContext();
@@ -30,6 +32,8 @@ export default function SearchScreen() {
   const {
     query,
     setQuery,
+    activeTab,
+    setActiveTab,
     history,
     trending,
     removeHistoryItem,
@@ -38,7 +42,7 @@ export default function SearchScreen() {
     hasSearched,
     peopleResults,
     jobResults,
-    workerResults,
+    workerPostResults,
     suggestedJobs,
     suggestedWorkerPosts,
   } = useSearch();
@@ -59,10 +63,10 @@ export default function SearchScreen() {
     </TouchableOpacity>
   );
 
-  const noResults =
-    peopleResults.length === 0 &&
-    jobResults.length === 0 &&
-    workerResults.length === 0;
+  const showingJobs = activeTab === "Jobs";
+  const noResults = showingJobs
+    ? jobResults.length === 0
+    : workerPostResults.length === 0 && peopleResults.length === 0;
 
   return (
     <ScreenContainer>
@@ -82,12 +86,37 @@ export default function SearchScreen() {
         <Text style={styles.hint}>Search by people, jobs, and skills</Text>
       </View>
 
+      <View style={styles.tabRow}>
+        {TABS.map((tab) => (
+          <TouchableOpacity
+            key={tab}
+            style={styles.tabBtn}
+            onPress={() => setActiveTab(tab)}
+          >
+            <Text
+              style={[
+                styles.tabLabel,
+                activeTab === tab && styles.tabLabelActive,
+              ]}
+            >
+              {tab}
+            </Text>
+            <View
+              style={[
+                styles.tabUnderline,
+                activeTab === tab && styles.tabUnderlineActive,
+              ]}
+            />
+          </TouchableOpacity>
+        ))}
+      </View>
+
       {!hasSearched ? (
         <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxxl }}>
           {history.length > 0 && (
             <View style={styles.section}>
               <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionTitle}>Recent</Text>
+                <Text style={styles.sectionTitleInline}>Recent</Text>
                 <TouchableOpacity onPress={clearHistory}>
                   <Text style={styles.clearText}>Clear</Text>
                 </TouchableOpacity>
@@ -115,7 +144,7 @@ export default function SearchScreen() {
 
           {trending.length > 0 && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Trending</Text>
+              <Text style={styles.sectionTitleInline}>Trending</Text>
               <View style={styles.trendingWrap}>
                 {trending.map((item) => (
                   <TouchableOpacity
@@ -130,61 +159,67 @@ export default function SearchScreen() {
             </View>
           )}
 
-          {suggestedJobs.length > 0 && (
-            <View>
-              <Text style={styles.sectionTitle}>Suggested Jobs</Text>
-              {suggestedJobs.slice(0, 5).map((job) => (
-                <PostCard
-                  key={job._id}
-                  post={job}
-                  onAction={postActions.onAction}
-                />
-              ))}
-            </View>
-          )}
-
-          {suggestedWorkerPosts.length > 0 && (
-            <View>
-              <Text style={styles.sectionTitle}>Suggestion for You</Text>
-              {suggestedWorkerPosts.slice(0, 5).map((post) => (
-                <PostCard
-                  key={post._id}
-                  post={post}
-                  onAction={postActions.onAction}
-                />
-              ))}
-            </View>
-          )}
+          {showingJobs
+            ? suggestedJobs.length > 0 && (
+                <View>
+                  <Text style={styles.sectionTitle}>Suggested Jobs</Text>
+                  {suggestedJobs.slice(0, 5).map((job) => (
+                    <PostCard
+                      key={job._id}
+                      post={job}
+                      onAction={postActions.onAction}
+                    />
+                  ))}
+                </View>
+              )
+            : suggestedWorkerPosts.length > 0 && (
+                <View>
+                  <Text style={styles.sectionTitle}>Suggestion for You</Text>
+                  {suggestedWorkerPosts.slice(0, 5).map((post) => (
+                    <PostCard
+                      key={post._id}
+                      post={post}
+                      onAction={postActions.onAction}
+                    />
+                  ))}
+                </View>
+              )}
         </ScrollView>
       ) : noResults ? (
-        <EmptyState message="No results found." />
+        <EmptyState
+          message={showingJobs ? "No jobs found." : "No workers found."}
+        />
       ) : (
         <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxxl }}>
-          {peopleResults.length > 0 && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>People</Text>
-              {peopleResults.map((person) => renderPersonRow(person))}
-            </View>
-          )}
-
-          {jobResults.length > 0 && (
-            <View>
-              <Text style={styles.sectionTitle}>Jobs</Text>
-              {jobResults.map((job) => (
-                <PostCard
-                  key={job._id}
-                  post={job}
-                  onAction={postActions.onAction}
-                />
-              ))}
-            </View>
-          )}
-
-          {workerResults.length > 0 && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Workers</Text>
-              {workerResults.map((worker) => renderPersonRow(worker))}
-            </View>
+          {showingJobs ? (
+            jobResults.map((job) => (
+              <PostCard
+                key={job._id}
+                post={job}
+                onAction={postActions.onAction}
+              />
+            ))
+          ) : (
+            <>
+              {peopleResults.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitleInline}>People</Text>
+                  {peopleResults.map((person) => renderPersonRow(person))}
+                </View>
+              )}
+              {workerPostResults.length > 0 && (
+                <View>
+                  <Text style={styles.sectionTitle}>Available Workers</Text>
+                  {workerPostResults.map((post) => (
+                    <PostCard
+                      key={post._id}
+                      post={post}
+                      onAction={postActions.onAction}
+                    />
+                  ))}
+                </View>
+              )}
+            </>
           )}
         </ScrollView>
       )}
@@ -197,7 +232,7 @@ export default function SearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  searchBar: { padding: spacing.lg, paddingBottom: spacing.md },
+  searchBar: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -221,6 +256,29 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginTop: spacing.sm,
   },
+  // Two equal-width tabs across the full screen, with a clear underline
+  tabRow: {
+    flexDirection: "row",
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  tabBtn: { flex: 1, alignItems: "center", paddingTop: spacing.md },
+  tabLabel: {
+    fontFamily: typography.fontFamily.regular,
+    color: colors.textMuted,
+    fontSize: typography.size.lg,
+    paddingBottom: spacing.sm,
+  },
+  tabLabelActive: {
+    color: colors.primary,
+    fontFamily: typography.fontFamily.bold,
+  },
+  tabUnderline: {
+    height: 3,
+    alignSelf: "stretch",
+    backgroundColor: "transparent",
+  },
+  tabUnderlineActive: { backgroundColor: colors.primary },
   section: { paddingHorizontal: spacing.lg, marginBottom: spacing.lg },
   sectionHeaderRow: {
     flexDirection: "row",
@@ -235,6 +293,14 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
     marginLeft: spacing.lg,
+  },
+  sectionTitleInline: {
+    fontFamily: typography.fontFamily.bold,
+    fontSize: typography.size.sm,
+    color: colors.textMuted,
+    letterSpacing: 0.5,
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   clearText: {
     color: colors.primary,

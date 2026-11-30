@@ -7,14 +7,18 @@ import JobStatusActions from "./JobStatusActions";
 type Props = {
   message: Message;
   isMe: boolean;
+  /** Only the newest card (the current transaction) shows action buttons. */
+  isLatest: boolean;
   /** Whether the current viewer is the client who can act on this application. */
   canAct: boolean;
   jobStatus: string | null;
   hasResolved: boolean;
   onHire: () => void;
   onCancel: () => void;
-  onComplete: () => void;
-  onNotCompleted: () => void;
+  completing: boolean;
+  onStartComplete: () => void;
+  onSatisfied: () => void;
+  onUnsatisfied: () => void;
 };
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
@@ -33,13 +37,16 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 export default function ApplicationCard({
   message,
   isMe,
+  isLatest,
   canAct,
   jobStatus,
   hasResolved,
   onHire,
   onCancel,
-  onComplete,
-  onNotCompleted,
+  completing,
+  onStartComplete,
+  onSatisfied,
+  onUnsatisfied,
 }: Props) {
   const data = message.applicationData || {};
 
@@ -47,6 +54,7 @@ export default function ApplicationCard({
     <View
       style={[styles.wrapper, isMe ? styles.wrapperMe : styles.wrapperThem]}
     >
+      {!isLatest ? <Text style={styles.earlier}>Earlier request</Text> : null}
       {data.jobDescription ? (
         <View style={styles.card}>
           <Text style={styles.title}>Applied for</Text>
@@ -89,17 +97,21 @@ export default function ApplicationCard({
         <Row label="Rating" value={data.rating || 0} />
         <Row label="Completion" value={`${data.jobCompletion || 0}%`} />
 
-        <JobStatusActions
-          jobStatus={jobStatus}
-          hasResolved={hasResolved}
-          role={canAct ? "employer" : "employee"}
-          canAccept={canAct}
-          acceptLabel="Hire"
-          onAccept={onHire}
-          onCancel={onCancel}
-          onComplete={onComplete}
-          onNotCompleted={onNotCompleted}
-        />
+        {isLatest ? (
+          <JobStatusActions
+            jobStatus={jobStatus}
+            hasResolved={hasResolved}
+            role={canAct ? "employer" : "employee"}
+            canAccept={canAct}
+            acceptLabel="Hire"
+            onAccept={onHire}
+            onCancel={onCancel}
+            completing={completing}
+            onStartComplete={onStartComplete}
+            onSatisfied={onSatisfied}
+            onUnsatisfied={onUnsatisfied}
+          />
+        ) : null}
       </View>
     </View>
   );
@@ -107,6 +119,11 @@ export default function ApplicationCard({
 
 const styles = StyleSheet.create({
   wrapper: { maxWidth: "85%", marginBottom: spacing.md },
+  earlier: {
+    fontSize: typography.size.xs,
+    color: colors.textMuted,
+    marginBottom: spacing.xs,
+  },
   wrapperMe: { alignSelf: "flex-end" },
   wrapperThem: { alignSelf: "flex-start" },
   card: {

@@ -3,8 +3,7 @@ const User = require("../models/User");
 const Activity = require("../models/Activity");
 const Conversation = require("../models/Conversation");
 const {
-  buildJobFeatures,
-  clusterItems,
+  rankJobsForWorker,
   filterJobsBySkill,
 } = require("../services/matching.service");
 const {
@@ -52,22 +51,22 @@ async function createJob(req, res) {
 async function getSuggestedJobs(req, res) {
   try {
     const worker = await User.findById(req.user.userId);
+    // "hires" is needed so the client's hires record can be scored.
     const jobs = await Job.find({ status: "open" }).populate(
       "postedBy",
-      "name location",
+      "name location hires",
     );
 
-    const clustered = clusterItems(
-      jobs,
-      (job) => buildJobFeatures(job, worker),
-      3,
-    );
+    const ranked = rankJobsForWorker(jobs, worker);
 
     res.json(
-      clustered.map((entry) => ({
+      ranked.map((entry) => ({
         ...entry.item.toObject(),
+        postType: "job",
         cluster: entry.cluster,
         score: entry.score,
+        matchPercent: entry.matchPercent,
+        scoreBreakdown: entry.breakdown,
       })),
     );
   } catch (err) {
@@ -81,21 +80,20 @@ async function searchJobs(req, res) {
     const worker = await User.findById(req.user.userId);
     const jobs = await Job.find({ status: "open" }).populate(
       "postedBy",
-      "name location",
+      "name location hires",
     );
 
     const filtered = filterJobsBySkill(jobs, query);
-    const clustered = clusterItems(
-      filtered,
-      (job) => buildJobFeatures(job, worker, query),
-      3,
-    );
+    const ranked = rankJobsForWorker(filtered, worker, query);
 
     res.json(
-      clustered.map((entry) => ({
+      ranked.map((entry) => ({
         ...entry.item.toObject(),
+        postType: "job",
         cluster: entry.cluster,
         score: entry.score,
+        matchPercent: entry.matchPercent,
+        scoreBreakdown: entry.breakdown,
       })),
     );
   } catch (err) {
@@ -128,50 +126,75 @@ async function getJobById(req, res) {
 }
 
 async function updateJobStatus(req, res) {
-  const { status } = req.body;
+  const { status, satisfaction } = req.body;
   try {
-    const job = await Job.findByIdAndUpdate(
-      req.params.id,
-      { status },
-      { new: true },
-    );
+    const job = await Job.findById(req.params.id);
     if (!job) return res.status(404).json({ error: "Job not found" });
 
     const conv = await Conversation.findOne({ jobRef: job._id });
     const workerId = conv?.participants.find(
       (p) => p.toString() !== job.postedBy.toString(),
     );
+    const actorIsClient = req.user.userId === job.postedBy.toString();
 
-    if (status === "taken" && workerId) {
-      await Activity.create({
-        user: workerId,
-        type: "got_hired",
-        jobRef: job._id,
-      });
-      await User.findByIdAndUpdate(job.postedBy, { $inc: { hires: 1 } });
-    }
-
-    if (status === "completed" || status === "not_completed") {
+    if (status === "taken") {
+      job.status = "taken";
+      await job.save();
       if (workerId) {
+        await Activity.create({
+          user: workerId,
+          type: "got_hired",
+          jobRef: job._id,
+        });
+      }
+    } else if (status === "completed") {
+      if (!["taken", "completed", "not_completed"].includes(job.status)) {
+        return res
+          .status(400)
+          .json({ error: "This deal hasn't been accepted yet." });
+      }
+
+      // The post itself takes the first finish; the other side's finish is
+      // still recorded below.
+      if (job.status === "taken") {
+        job.status = "completed";
+        await job.save();
+      }
+
+      // Each side's Satisfied / Unsatisfied rates the OTHER side's record
+      // (and is what adds to their Jobs Done / Hires counter):
+      //  client  -> worker's record      worker -> client's record
+      const outcome =
+        satisfaction === "unsatisfied" ? "unsatisfied" : "satisfied";
+      if (actorIsClient && workerId) {
         await Activity.findOneAndUpdate(
-          { user: workerId, jobRef: job._id },
-          { type: status },
+          { user: workerId, type: "got_hired", jobRef: job._id },
+          { outcome },
         );
         await refreshWorkerStats(workerId);
+      } else if (!actorIsClient) {
+        await Activity.findOneAndUpdate(
+          { user: job.postedBy, type: "posted_job", jobRef: job._id },
+          { outcome },
+        );
+        await refreshClientStats(job.postedBy);
       }
-      await Activity.findOneAndUpdate(
-        { user: job.postedBy, jobRef: job._id },
-        { type: status },
-      );
-      await refreshClientStats(job.postedBy);
-    }
-
-    if (status === "open" && workerId) {
-      await Activity.deleteOne({
-        user: workerId,
-        type: "got_hired",
-        jobRef: job._id,
-      });
+    } else if (status === "open") {
+      // Cancel: only an active deal can be cancelled. Nothing was credited
+      // to anyone yet, so there is nothing to undo besides the hire itself.
+      if (job.status !== "taken") return res.json(job);
+      job.status = "open";
+      await job.save();
+      if (workerId) {
+        await Activity.deleteOne({
+          user: workerId,
+          type: "got_hired",
+          jobRef: job._id,
+        });
+      }
+    } else {
+      job.status = status;
+      await job.save();
     }
 
     res.json(job);

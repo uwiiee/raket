@@ -7,29 +7,34 @@ type Role = "employer" | "employee";
 
 type JobStatusActionsProps = {
   jobStatus: string | null;
-  /** Has THIS viewer already made their own Done/Not-done call this round? */
+  /** Has THIS viewer already finished their side (picked Satisfied / Unsatisfied)? */
   hasResolved: boolean;
-  /** The current viewer's role in this transaction - determines button labels once taken. */
+  /** This viewer tapped Complete and now has to pick Satisfied / Unsatisfied. */
+  completing: boolean;
+  /** The current viewer's role - only changes the wording of the negative button. */
   role: Role;
   /** Can this viewer accept the pending request while the post is still open? */
   canAccept: boolean;
   acceptLabel: string;
   onAccept: () => void;
   onCancel: () => void;
-  onComplete: () => void;
-  onNotCompleted: () => void;
+  onStartComplete: () => void;
+  onSatisfied: () => void;
+  onUnsatisfied: () => void;
 };
 
 export default function JobStatusActions({
   jobStatus,
   hasResolved,
+  completing,
   role,
   canAccept,
   acceptLabel,
   onAccept,
   onCancel,
-  onComplete,
-  onNotCompleted,
+  onStartComplete,
+  onSatisfied,
+  onUnsatisfied,
 }: JobStatusActionsProps) {
   const isTaken =
     jobStatus === "taken" ||
@@ -37,39 +42,58 @@ export default function JobStatusActions({
     jobStatus === "not_completed";
 
   if (isTaken) {
-    // Both sides get their own row here, independently - one side resolving
-    // doesn't hide the other side's buttons. Once THIS viewer resolves, only
-    // their own row disappears (replaced by the review prompt elsewhere).
+    // Both sides go through their own steps independently. Once THIS viewer has
+    // picked Satisfied / Unsatisfied, their buttons go away (the rating prompt
+    // takes over elsewhere).
     if (hasResolved) return null;
 
-    const completeLabel = role === "employer" ? "Done Deal" : "Job's Done";
-    const notCompletedLabel = role === "employer" ? "Not Done" : "Unsatisfied";
+    // Step 2: replaces Complete / Cancel after Complete is tapped.
+    if (completing) {
+      return (
+        <View style={styles.actions}>
+          <View style={styles.actionsRow}>
+            <Button
+              label="Satisfied"
+              variant="primary"
+              size="sm"
+              onPress={onSatisfied}
+              style={styles.actionBtn}
+            />
+            <Button
+              label={role === "employer" ? "Not Satisfied" : "Unsatisfied"}
+              variant="danger"
+              size="sm"
+              onPress={onUnsatisfied}
+              style={styles.actionBtn}
+            />
+          </View>
+        </View>
+      );
+    }
 
+    // Step 1. Cancel only makes sense while the deal is still active - once the
+    // other side has already finished, cancelling would wipe their rating.
+    const canCancel = jobStatus === "taken";
     return (
       <View style={styles.actions}>
         <View style={styles.actionsRow}>
           <Button
-            label={completeLabel}
+            label="Complete"
             variant="primary"
             size="sm"
-            onPress={onComplete}
+            onPress={onStartComplete}
             style={styles.actionBtn}
           />
-          <Button
-            label={notCompletedLabel}
-            variant="danger"
-            size="sm"
-            onPress={onNotCompleted}
-            style={styles.actionBtn}
-          />
+          {canCancel ? (
+            <Button
+              label="Cancel"
+              variant="outline"
+              size="sm"
+              onPress={onCancel}
+              style={styles.actionBtn}
+            />
+          ) : null}
         </View>
-        <Button
-          label="Cancel"
-          variant="outline"
-          size="sm"
-          onPress={onCancel}
-          fullWidth
-        />
       </View>
     );
   }

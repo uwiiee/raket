@@ -27,6 +27,12 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Raket uses your location to find nearby gigs."
+        }
+      ],
       "expo-router",
       [
         "expo-splash-screen",

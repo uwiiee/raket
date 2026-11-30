@@ -1,6 +1,21 @@
 import { useCallback } from "react";
 import { conversationsApi } from "../api";
-import { FeedPost, User } from "../types";
+import { FeedPost, Message, User } from "../types";
+
+/** The most recent apply / negotiate card in a chat - i.e. the current transaction. */
+function latestCard(messages: Message[]): Message | undefined {
+  return [...messages]
+    .reverse()
+    .find((m) => m.type === "application" || m.type === "negotiation");
+}
+
+/** Is this card about the given post? (older cards without a postId fall back to matching the text) */
+function isCardFor(card: Message | undefined, post: FeedPost): boolean {
+  const data = card?.applicationData;
+  if (!data) return false;
+  if (data.postId) return data.postId === post._id;
+  return data.jobDescription === post.description && data.jobPay === post.pay;
+}
 
 /**
  * Starts (or reuses) a conversation with a job's owner and, if this is the
@@ -18,19 +33,17 @@ export function useApplication(me: User | null) {
         undefined,
       );
 
+      // Tapping Apply again on the post that is already the current transaction
+      // doesn't need another card. A different post (or a new round) gets a new one.
       const existing = await conversationsApi.listMessages(conversation._id);
-      const alreadyApplied = existing.some(
-        (m) =>
-          m.type === "application" &&
-          m.applicationData?.jobDescription === post.description &&
-          m.applicationData?.jobPay === post.pay,
-      );
+      const alreadyCurrent = isCardFor(latestCard(existing), post);
 
-      if (!alreadyApplied) {
+      if (!alreadyCurrent) {
         await conversationsApi.sendMessage(conversation._id, {
           type: "application",
           content: "",
           applicationData: {
+            postId: post._id,
             skills: me.skills,
             jobsDone: me.jobsDone,
             rating: me.workerRating,
@@ -66,10 +79,24 @@ export function useApplication(me: User | null) {
         post._id,
       );
 
+      const existing = await conversationsApi.listMessages(conversation._id);
+      if (isCardFor(latestCard(existing), post)) {
+        // This post is already the current transaction - don't repeat the card,
+        // but don't lose what was typed either.
+        if (note.trim()) {
+          await conversationsApi.sendMessage(conversation._id, {
+            type: "text",
+            content: note.trim(),
+          });
+        }
+        return conversation._id;
+      }
+
       await conversationsApi.sendMessage(conversation._id, {
         type: "negotiation",
         content: "",
         applicationData: {
+          postId: post._id,
           jobDescription: post.description,
           jobSkills: post.skills,
           jobPay: post.pay,

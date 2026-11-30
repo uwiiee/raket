@@ -4,7 +4,7 @@ const Activity = require("../models/Activity");
 const Conversation = require("../models/Conversation");
 const {
   buildWorkerPostFeatures,
-  buildWorkerFeatures,
+  rankWorkersForClient,
   clusterItems,
   filterJobsBySkill,
   filterWorkersBySkill,
@@ -58,6 +58,7 @@ async function getSuggestedWorkerPosts(req, res) {
     res.json(
       clustered.map((entry) => ({
         ...entry.item.toObject(),
+        postType: "workerPost",
         cluster: entry.cluster,
         score: entry.score,
       })),
@@ -86,6 +87,7 @@ async function searchWorkerPosts(req, res) {
     res.json(
       clustered.map((entry) => ({
         ...entry.item.toObject(),
+        postType: "workerPost",
         cluster: entry.cluster,
         score: entry.score,
       })),
@@ -125,52 +127,72 @@ async function getWorkerPostById(req, res) {
  * who hired them.
  */
 async function updateWorkerPostStatus(req, res) {
-  const { status } = req.body;
+  const { status, satisfaction } = req.body;
   try {
-    const post = await WorkerPost.findByIdAndUpdate(
-      req.params.id,
-      { status },
-      { new: true },
-    );
+    const post = await WorkerPost.findById(req.params.id);
     if (!post) return res.status(404).json({ error: "Worker post not found" });
 
+    // Roles are mirrored here: the post's author is the WORKER; the other
+    // conversation participant is the CLIENT who negotiated to hire them.
     const workerId = post.postedBy;
     const conv = await Conversation.findOne({ workerPostRef: post._id });
     const clientId = conv?.participants.find(
       (p) => p.toString() !== workerId.toString(),
     );
+    const actorIsWorker = req.user.userId === workerId.toString();
 
-    if (status === "taken" && clientId) {
-      await Activity.create({
-        user: clientId,
-        type: "hired",
-        workerPostRef: post._id,
-      });
-      await User.findByIdAndUpdate(clientId, { $inc: { hires: 1 } });
-    }
-
-    if (status === "completed" || status === "not_completed") {
-      await Activity.findOneAndUpdate(
-        { user: workerId, workerPostRef: post._id },
-        { type: status },
-      );
-      await refreshWorkerStats(workerId);
-
+    if (status === "taken") {
+      post.status = "taken";
+      await post.save();
       if (clientId) {
+        await Activity.create({
+          user: clientId,
+          type: "hired",
+          workerPostRef: post._id,
+        });
+      }
+    } else if (status === "completed") {
+      if (!["taken", "completed", "not_completed"].includes(post.status)) {
+        return res
+          .status(400)
+          .json({ error: "This deal hasn't been accepted yet." });
+      }
+
+      if (post.status === "taken") {
+        post.status = "completed";
+        await post.save();
+      }
+
+      // Each side's Satisfied / Unsatisfied rates the OTHER side's record.
+      const outcome =
+        satisfaction === "unsatisfied" ? "unsatisfied" : "satisfied";
+      if (!actorIsWorker) {
         await Activity.findOneAndUpdate(
-          { user: clientId, workerPostRef: post._id },
-          { type: status },
+          { user: workerId, type: "posted_worker", workerPostRef: post._id },
+          { outcome },
+        );
+        await refreshWorkerStats(workerId);
+      } else if (clientId) {
+        await Activity.findOneAndUpdate(
+          { user: clientId, type: "hired", workerPostRef: post._id },
+          { outcome },
         );
         await refreshClientStats(clientId);
       }
-    }
-
-    if (status === "open" && clientId) {
-      await Activity.deleteOne({
-        user: clientId,
-        type: "hired",
-        workerPostRef: post._id,
-      });
+    } else if (status === "open") {
+      if (post.status !== "taken") return res.json(post);
+      post.status = "open";
+      await post.save();
+      if (clientId) {
+        await Activity.deleteOne({
+          user: clientId,
+          type: "hired",
+          workerPostRef: post._id,
+        });
+      }
+    } else {
+      post.status = status;
+      await post.save();
     }
 
     res.json(post);
@@ -189,17 +211,15 @@ async function searchWorkers(req, res) {
     );
 
     const filtered = filterWorkersBySkill(workers, query);
-    const clustered = clusterItems(
-      filtered,
-      (worker) => buildWorkerFeatures(worker, client, query),
-      3,
-    );
+    const ranked = rankWorkersForClient(filtered, client, query);
 
     res.json(
-      clustered.map((entry) => ({
+      ranked.map((entry) => ({
         ...entry.item.toObject(),
         cluster: entry.cluster,
         score: entry.score,
+        matchPercent: entry.matchPercent,
+        scoreBreakdown: entry.breakdown,
       })),
     );
   } catch (err) {

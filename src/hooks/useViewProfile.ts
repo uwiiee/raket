@@ -14,7 +14,10 @@ export function useViewProfile(userId: string) {
     try {
       const u = await usersApi.getById(userId);
       setUser(u);
-      const [rev, act] = await Promise.all([reviewsApi.forUser(userId), usersApi.getActivity(userId)]);
+      const [rev, act] = await Promise.all([
+        reviewsApi.forUser(userId),
+        usersApi.getActivity(userId),
+      ]);
       setReviews(rev);
       setActivities(act);
     } catch (err) {
@@ -34,5 +37,13 @@ export function useViewProfile(userId: string) {
     load();
   }, [load]);
 
-  return { user, reviews, activities, loading, refreshing, refresh };
+  return {
+    user,
+    reviews,
+    activities,
+    loading,
+    refreshing,
+    refresh,
+    reload: load,
+  };
 }

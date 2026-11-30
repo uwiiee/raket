@@ -7,8 +7,10 @@ import JobStatusActions from "./JobStatusActions";
 type Props = {
   message: Message;
   isMe: boolean;
+  /** Only the newest card (the current transaction) shows action buttons. */
+  isLatest: boolean;
   senderName?: string;
-  /** The client who negotiated - can cancel/complete/not-complete once accepted. */
+  /** The client who negotiated - can complete or cancel once accepted. */
   canAct: boolean;
   /** The worker who owns the post - can accept while it's still pending. */
   canAccept: boolean;
@@ -16,8 +18,10 @@ type Props = {
   hasResolved: boolean;
   onAccept: () => void;
   onCancel: () => void;
-  onComplete: () => void;
-  onNotCompleted: () => void;
+  completing: boolean;
+  onStartComplete: () => void;
+  onSatisfied: () => void;
+  onUnsatisfied: () => void;
 };
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
@@ -36,6 +40,7 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 export default function NegotiationCard({
   message,
   isMe,
+  isLatest,
   senderName,
   canAct,
   canAccept,
@@ -43,8 +48,10 @@ export default function NegotiationCard({
   hasResolved,
   onAccept,
   onCancel,
-  onComplete,
-  onNotCompleted,
+  completing,
+  onStartComplete,
+  onSatisfied,
+  onUnsatisfied,
 }: Props) {
   const data = message.applicationData || {};
 
@@ -52,6 +59,7 @@ export default function NegotiationCard({
     <View
       style={[styles.wrapper, isMe ? styles.wrapperMe : styles.wrapperThem]}
     >
+      {!isLatest ? <Text style={styles.earlier}>Earlier request</Text> : null}
       <Text style={styles.intro}>
         {senderName
           ? `${senderName} wants to negotiate with this post`
@@ -85,17 +93,21 @@ export default function NegotiationCard({
           {data.employerNote?.trim() || "No additional details provided."}
         </Text>
 
-        <JobStatusActions
-          jobStatus={jobStatus}
-          hasResolved={hasResolved}
-          role={canAct ? "employer" : "employee"}
-          canAccept={canAccept}
-          acceptLabel="Accept"
-          onAccept={onAccept}
-          onCancel={onCancel}
-          onComplete={onComplete}
-          onNotCompleted={onNotCompleted}
-        />
+        {isLatest ? (
+          <JobStatusActions
+            jobStatus={jobStatus}
+            hasResolved={hasResolved}
+            role={canAct ? "employer" : "employee"}
+            canAccept={canAccept}
+            acceptLabel="Accept"
+            onAccept={onAccept}
+            onCancel={onCancel}
+            completing={completing}
+            onStartComplete={onStartComplete}
+            onSatisfied={onSatisfied}
+            onUnsatisfied={onUnsatisfied}
+          />
+        ) : null}
       </View>
     </View>
   );
@@ -103,6 +115,11 @@ export default function NegotiationCard({
 
 const styles = StyleSheet.create({
   wrapper: { maxWidth: "85%", marginBottom: spacing.md },
+  earlier: {
+    fontSize: typography.size.xs,
+    color: colors.textMuted,
+    marginBottom: spacing.xs,
+  },
   wrapperMe: { alignSelf: "flex-end" },
   wrapperThem: { alignSelf: "flex-start" },
   intro: {

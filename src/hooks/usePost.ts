@@ -1,7 +1,7 @@
 import { useState } from "react";
-import * as Location from "expo-location";
 import { jobsApi, workerPostsApi } from "../api";
 import { ScheduleEntry } from "../types";
+import { getCurrentPlace } from "../utils/location";
 
 export type PostRole = "job" | "workerPost";
 
@@ -35,14 +35,12 @@ export function usePost() {
   const removeScheduleEntry = (index: number) =>
     setSchedule((prev) => prev.filter((_, i) => i !== index));
 
-  const useCurrentLocation = async () => {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== "granted") throw new Error("Location permission denied.");
-    const loc = await Location.getCurrentPositionAsync({});
-    setCoordinates({
-      latitude: loc.coords.latitude,
-      longitude: loc.coords.longitude,
-    });
+  /** GPS button: fills the Location field with the current place and keeps the coordinates. */
+  const useCurrentLocation = async (): Promise<string | null> => {
+    const place = await getCurrentPlace();
+    setCoordinates({ latitude: place.latitude, longitude: place.longitude });
+    if (place.label) setLocation(place.label);
+    return place.label;
   };
 
   const submit = async () => {

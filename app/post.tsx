@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -113,7 +114,22 @@ export default function PostScreen() {
             />
             <TouchableOpacity
               style={styles.locateBtn}
-              onPress={useCurrentLocation}
+              onPress={async () => {
+                try {
+                  const label = await useCurrentLocation();
+                  if (!label) {
+                    Alert.alert(
+                      "Couldn't find the place name",
+                      "Your position was saved, but please type the location in manually.",
+                    );
+                  }
+                } catch (err: any) {
+                  Alert.alert(
+                    "Couldn't get your location",
+                    err?.message ?? "Please try again.",
+                  );
+                }
+              }}
             >
               <Ionicons
                 name="locate-outline"

@@ -16,7 +16,7 @@ type PostCardProps = {
 
 export default function PostCard({ post, onAction }: PostCardProps) {
   const isJob = post.postType === "job";
-  const statusKind = resolveStatusKind(post.status, isJob);
+  const statusKind = resolveStatusKind(post.status);
   const isTaken = statusKind !== "available";
 
   return (
@@ -30,7 +30,7 @@ export default function PostCard({ post, onAction }: PostCardProps) {
           <Text style={styles.posterName}>{post.postedBy.name}</Text>
           <Text style={styles.timeAgo}>{getTimeAgo(post.createdAt)}</Text>
         </View>
-        <StatusBadge kind={statusKind} />
+        <StatusBadge kind={statusKind} postType={post.postType} />
       </TouchableOpacity>
 
       <Text style={styles.description}>{post.description}</Text>

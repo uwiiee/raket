@@ -29,6 +29,8 @@ const messageSchema = new mongoose.Schema({
     workerName: { type: String, default: "" },
     employerNote: { type: String, default: "" },
     actorName: { type: String, default: "" },
+    postId: { type: String, default: "" },
+    satisfaction: { type: String, default: "" },
     cancelled: { type: Boolean, default: false },
     completed: { type: Boolean, default: false },
     notCompleted: { type: Boolean, default: false },

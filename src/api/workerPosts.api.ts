@@ -1,4 +1,4 @@
-import { User, WorkerPost } from "../types";
+import { Satisfaction, User, WorkerPost } from "../types";
 import { apiRequest } from "./client";
 
 export type WorkerPostDraft = {
@@ -30,10 +30,10 @@ export const workerPostsApi = {
   getById: (id: string) =>
     apiRequest<WorkerPost>(`/workerposts/${id}`, { auth: false }),
 
-  updateStatus: (id: string, status: string) =>
+  updateStatus: (id: string, status: string, satisfaction?: Satisfaction) =>
     apiRequest<WorkerPost>(`/workerposts/${id}/status`, {
       method: "PUT",
-      body: { status },
+      body: { status, satisfaction },
     }),
 };
 

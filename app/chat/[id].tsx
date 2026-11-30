@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import React from "react";
+import React, { useRef } from "react";
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -37,46 +37,49 @@ export default function ChatScreen() {
     sendText,
     hire,
     cancel,
-    complete,
-    markNotCompleted,
+    completing,
+    startComplete,
+    submitSatisfaction,
     hasResolved,
     canReview,
     alreadyReviewed,
     submitReview,
   } = useChat(String(id), user?._id ?? null, user?.name ?? null);
 
-  const lastApplicationId = [...messages]
+  // Only the newest apply / negotiate card (the current transaction) gets live
+  // buttons. Earlier ones stay in the history, but read-only.
+  const latestCardId = [...messages]
     .reverse()
-    .find((m) => m.type === "application")?._id;
-  const lastNegotiationId = [...messages]
-    .reverse()
-    .find((m) => m.type === "negotiation")?._id;
+    .find((m) => m.type === "application" || m.type === "negotiation")?._id;
+  const listRef = useRef<FlatList<Message>>(null);
 
   const renderMessage = ({ item }: { item: Message }) => {
     const isMe = item.sender?._id === user?._id;
 
     if (item.type === "application") {
-      if (item._id !== lastApplicationId) return null;
       return (
         <ApplicationCard
           message={item}
+          isLatest={item._id === latestCardId}
           isMe={isMe}
           canAct={isClient}
           jobStatus={jobStatus}
           hasResolved={hasResolved}
           onHire={hire}
           onCancel={cancel}
-          onComplete={complete}
-          onNotCompleted={markNotCompleted}
+          completing={completing}
+          onStartComplete={startComplete}
+          onSatisfied={() => submitSatisfaction("satisfied")}
+          onUnsatisfied={() => submitSatisfaction("unsatisfied")}
         />
       );
     }
 
     if (item.type === "negotiation") {
-      if (item._id !== lastNegotiationId) return null;
       return (
         <NegotiationCard
           message={item}
+          isLatest={item._id === latestCardId}
           isMe={isMe}
           senderName={item.sender?.name}
           canAct={isClient}
@@ -85,8 +88,10 @@ export default function ChatScreen() {
           hasResolved={hasResolved}
           onAccept={hire}
           onCancel={cancel}
-          onComplete={complete}
-          onNotCompleted={markNotCompleted}
+          completing={completing}
+          onStartComplete={startComplete}
+          onSatisfied={() => submitSatisfaction("satisfied")}
+          onUnsatisfied={() => submitSatisfaction("unsatisfied")}
         />
       );
     }
@@ -121,6 +126,10 @@ export default function ChatScreen() {
         style={{ flex: 1 }}
       >
         <FlatList
+          ref={listRef}
+          onContentSizeChange={() =>
+            listRef.current?.scrollToEnd({ animated: false })
+          }
           data={messages}
           keyExtractor={(item) => item._id}
           renderItem={renderMessage}

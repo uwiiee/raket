@@ -1,8 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import React, { useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -35,13 +36,24 @@ export default function ProfileScreen() {
     activities,
     refreshing,
     refresh,
+    reload,
     saveSkills,
     saveLocation,
     saveAvailability,
-    useCurrentLocationCoordinates,
+    locateMe,
   } = useProfile();
   const postActions = usePostActions(user);
+
+  // Re-fetch stats / activity cards every time this tab is shown, so a deal
+  // finished in chat is reflected here without a manual pull-to-refresh.
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload]),
+  );
+
   const [editingLocation, setEditingLocation] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [locationDraft, setLocationDraft] = useState(user?.location || "");
 
   if (!user) {
@@ -55,6 +67,29 @@ export default function ProfileScreen() {
   const submitLocation = async () => {
     await saveLocation(locationDraft);
     setEditingLocation(false);
+  };
+
+  const handleLocateMe = async () => {
+    setLocating(true);
+    try {
+      const label = await locateMe();
+      if (label) {
+        setLocationDraft(label);
+        setEditingLocation(false);
+      } else {
+        Alert.alert(
+          "Couldn't find the place name",
+          "Your coordinates were saved, but please type your location in manually.",
+        );
+      }
+    } catch (err: any) {
+      Alert.alert(
+        "Couldn't get your location",
+        err?.message ?? "Please try again.",
+      );
+    } finally {
+      setLocating(false);
+    }
   };
 
   return (
@@ -116,13 +151,18 @@ export default function ProfileScreen() {
               />
               <TouchableOpacity
                 style={styles.iconBtn}
-                onPress={useCurrentLocationCoordinates}
+                onPress={handleLocateMe}
+                disabled={locating}
               >
-                <Ionicons
-                  name="locate-outline"
-                  size={18}
-                  color={colors.primary}
-                />
+                {locating ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Ionicons
+                    name="locate-outline"
+                    size={18}
+                    color={colors.primary}
+                  />
+                )}
               </TouchableOpacity>
               <TouchableOpacity style={styles.saveBtn} onPress={submitLocation}>
                 <Text style={styles.saveBtnText}>Save</Text>

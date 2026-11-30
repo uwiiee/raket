@@ -20,6 +20,16 @@ const activitySchema = new mongoose.Schema({
     ref: "WorkerPost",
     default: null,
   },
+  // How satisfied the OTHER party was with this user for this transaction
+  // (client's Satisfied / Unsatisfied -> recorded on the worker's activity;
+  //  worker's Satisfied / Unsatisfied -> recorded on the client's activity).
+  // "satisfied" = 100% credit, "unsatisfied" = 50% credit.
+  // "completed" / "not_completed" are values from an earlier version, kept so old records still load.
+  outcome: {
+    type: String,
+    enum: ["satisfied", "unsatisfied", "completed", "not_completed", null],
+    default: null,
+  },
   createdAt: { type: Date, default: Date.now },
 });
 

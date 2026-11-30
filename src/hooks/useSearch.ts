@@ -1,24 +1,22 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  jobsApi,
-  trendingApi,
-  usersApi,
-  workerPostsApi,
-  workersApi,
-} from "../api";
+import { jobsApi, trendingApi, usersApi, workerPostsApi } from "../api";
 import { Job, User, WorkerPost } from "../types";
 
 const HISTORY_KEY = "searchHistory";
 
+export type SearchTab = "Jobs" | "Workers";
+
 export function useSearch() {
   const [query, setQuery] = useState("");
+  const [activeTab, setActiveTab] = useState<SearchTab>("Jobs");
   const [history, setHistory] = useState<string[]>([]);
   const [trending, setTrending] = useState<string[]>([]);
 
   const [peopleResults, setPeopleResults] = useState<User[]>([]);
   const [jobResults, setJobResults] = useState<Job[]>([]);
-  const [workerResults, setWorkerResults] = useState<User[]>([]);
+  // Workers tab: matching availability posts (cards), plus people matching by name/skill
+  const [workerPostResults, setWorkerPostResults] = useState<WorkerPost[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
 
   const [suggestedJobs, setSuggestedJobs] = useState<Job[]>([]);
@@ -90,14 +88,15 @@ export function useSearch() {
   const runSearch = useCallback(async (text: string) => {
     if (!text.trim()) return;
     try {
-      const [people, jobs, workers] = await Promise.all([
+      // Searches everything at once; the tabs only decide which results are shown.
+      const [people, jobs, workerPosts] = await Promise.all([
         usersApi.search(text),
         jobsApi.search(text),
-        workersApi.search(text),
+        workerPostsApi.search(text),
       ]);
       setPeopleResults(people);
       setJobResults(jobs);
-      setWorkerResults(workers);
+      setWorkerPostResults(workerPosts);
       setHasSearched(true);
     } catch (err) {
       console.log("Search error:", err);
@@ -125,6 +124,8 @@ export function useSearch() {
   return {
     query,
     setQuery: onChangeQuery,
+    activeTab,
+    setActiveTab,
     history,
     trending,
     removeHistoryItem,
@@ -133,7 +134,7 @@ export function useSearch() {
     hasSearched,
     peopleResults,
     jobResults,
-    workerResults,
+    workerPostResults,
     suggestedJobs,
     suggestedWorkerPosts,
   };

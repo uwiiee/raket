@@ -15,13 +15,21 @@ export default function HireStatusMessage({
   const isCancelled = (data as any).cancelled;
   const isCompleted = (data as any).completed;
   const isNotCompleted = (data as any).notCompleted;
-  const isNegative = isCancelled || isNotCompleted;
+  const satisfaction = (data as any).satisfaction as string | undefined;
+  const isUnsatisfied = isCompleted && satisfaction === "unsatisfied";
+  const isNegative = isCancelled || isNotCompleted || isUnsatisfied;
 
   let text: string;
   if (isNotCompleted) {
     text = isMe
       ? "You marked the job as Not Completed."
       : `${(data as any).actorName} marked the job as Not Completed.`;
+  } else if (isCompleted && satisfaction) {
+    // Finishing the deal: each side says how it went with the OTHER person.
+    const how = satisfaction === "unsatisfied" ? "Unsatisfied" : "Satisfied";
+    text = isMe
+      ? `You finished the deal and marked it ${how}.`
+      : `${(data as any).actorName} finished the deal and marked it ${how}.`;
   } else if (isCompleted) {
     text = isMe ? "Transaction Completed!" : "Job Completed!";
   } else if (isCancelled) {
@@ -49,7 +57,7 @@ export default function HireStatusMessage({
         style={[
           styles.pill,
           isNegative && styles.pillNegative,
-          isCompleted && styles.pillPositive,
+          isCompleted && !isUnsatisfied && styles.pillPositive,
         ]}
       >
         <Ionicons

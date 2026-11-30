@@ -2,11 +2,38 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import { conversationsApi, jobsApi, reviewsApi, workerPostsApi } from "../api";
 import { API_BASE } from "../../constants/config";
-import { Conversation, Message, UserSummary } from "../types";
+import { Conversation, Message, Satisfaction, UserSummary } from "../types";
 
 const SOCKET_URL = API_BASE.replace(/\/api\/?$/, "");
 
 type PostKind = "job" | "workerPost" | null;
+
+/**
+ * Has THIS user already made their own Done/Not-done call for the CURRENT
+ * transaction round? Walks the chat backward, skipping the other person's
+ * verdict, and stops at the start of the round: a cancel, a fresh hire, or a
+ * brand-new application / negotiation card (a new transaction with the same
+ * person - the previous round's verdict and review must not carry over).
+ */
+function findMyResolution(
+  messages: Message[],
+  currentUserId: string | null,
+): "completed" | "not_completed" | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+
+    if (m.type === "application" || m.type === "negotiation") return null;
+    if (m.type !== "hire_request") continue;
+
+    const d: any = m.applicationData || {};
+    if (m.sender?._id === currentUserId && (d.completed || d.notCompleted)) {
+      return d.completed ? "completed" : "not_completed";
+    }
+    if (d.cancelled || (!d.completed && !d.notCompleted)) return null;
+    // otherwise it was the OTHER participant's verdict - keep looking
+  }
+  return null;
+}
 
 export function useChat(
   conversationId: string,
@@ -20,6 +47,8 @@ export function useChat(
   const [jobLabel, setJobLabel] = useState<string>("");
   const [postKind, setPostKind] = useState<PostKind>(null);
   const [isClient, setIsClient] = useState(false);
+  // I tapped Complete and now have to choose Satisfied / Unsatisfied.
+  const [completing, setCompleting] = useState(false);
   const [text, setText] = useState("");
   const [alreadyReviewed, setAlreadyReviewed] = useState(true); // default true until proven otherwise, avoids a flash of the prompt
   const socketRef = useRef<Socket | null>(null);
@@ -82,13 +111,7 @@ export function useChat(
 
       // Have I (specifically) already resolved my side of this transaction? Only
       // then is it worth checking whether I've also already left a review.
-      const myResolvedAlready = msgs.some(
-        (m) =>
-          m.type === "hire_request" &&
-          m.sender?._id === currentUserId &&
-          ((m.applicationData as any)?.completed ||
-            (m.applicationData as any)?.notCompleted),
-      );
+      const myResolvedAlready = findMyResolution(msgs, currentUserId) !== null;
       if (myResolvedAlready && other && ref) {
         checkReviewStatus(other._id, ref);
       }
@@ -118,9 +141,9 @@ export function useChat(
       if (message.type === "hire_request") {
         const data: any = message.applicationData || {};
         if (data.completed) {
-          setJobStatus("completed");
+          setJobStatus((prev) => (prev === "taken" ? "completed" : prev));
         } else if (data.notCompleted) {
-          setJobStatus("not_completed");
+          setJobStatus((prev) => (prev === "taken" ? "not_completed" : prev));
         } else if (data.cancelled) {
           setJobStatus("open");
         } else {
@@ -153,10 +176,11 @@ export function useChat(
   }, [text, postMessage]);
 
   const updateStatus = useCallback(
-    async (status: string) => {
+    async (status: string, satisfaction?: Satisfaction) => {
       if (!postRef || !postKind) return;
-      if (postKind === "job") await jobsApi.updateStatus(postRef, status);
-      else await workerPostsApi.updateStatus(postRef, status);
+      if (postKind === "job")
+        await jobsApi.updateStatus(postRef, status, satisfaction);
+      else await workerPostsApi.updateStatus(postRef, status, satisfaction);
     },
     [postRef, postKind],
   );
@@ -210,71 +234,45 @@ export function useChat(
     updateStatus,
   ]);
 
-  const complete = useCallback(async () => {
-    if (!postRef) return;
-    await updateStatus("completed");
-    setJobStatus("completed");
-    setAlreadyReviewed(false); // I just resolved my side - I haven't reviewed yet
-    await postMessage({
-      type: "hire_request",
-      applicationData: {
-        workerName,
-        clientName,
-        actorName: currentUserName,
-        completed: true,
-      } as any,
-    });
-  }, [
-    postRef,
-    workerName,
-    clientName,
-    currentUserName,
-    postMessage,
-    updateStatus,
-  ]);
+  // Step 1: I tapped Complete - nothing is saved yet, I just have to say how it went.
+  const startComplete = useCallback(() => setCompleting(true), []);
 
-  const markNotCompleted = useCallback(async () => {
-    if (!postRef) return;
-    await updateStatus("not_completed");
-    setJobStatus("not_completed");
-    setAlreadyReviewed(false); // I just resolved my side - I haven't reviewed yet
-    await postMessage({
-      type: "hire_request",
-      applicationData: {
-        workerName,
-        clientName,
-        actorName: currentUserName,
-        notCompleted: true,
-      } as any,
-    });
-  }, [
-    postRef,
-    workerName,
-    clientName,
-    currentUserName,
-    postMessage,
-    updateStatus,
-  ]);
+  // Step 2: Satisfied (100% credit) or Unsatisfied (50% credit) for the other person.
+  const submitSatisfaction = useCallback(
+    async (satisfaction: Satisfaction) => {
+      if (!postRef) return;
+      await updateStatus("completed", satisfaction);
+      setCompleting(false);
+      setJobStatus((prev) => (prev === "taken" ? "completed" : prev));
+      setAlreadyReviewed(false); // I just finished my side - I haven't reviewed yet
+      await postMessage({
+        type: "hire_request",
+        applicationData: {
+          workerName,
+          clientName,
+          actorName: currentUserName,
+          completed: true,
+          satisfaction,
+        } as any,
+      });
+    },
+    [
+      postRef,
+      workerName,
+      clientName,
+      currentUserName,
+      postMessage,
+      updateStatus,
+    ],
+  );
 
-  // Have *I* (this specific viewer) already made my own Done/Not-done call for
-  // the CURRENT round? Walking backward: skip over the other participant's
-  // resolution messages; stop at a cancel or a fresh hire (round boundary).
-  let myResolution: "completed" | "not_completed" | null = null;
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const m = messages[i];
-    if (m.type !== "hire_request") continue;
-    const d: any = m.applicationData || {};
+  // A fresh or cancelled deal always starts back at "Complete / Cancel".
+  useEffect(() => {
+    if (jobStatus === null || jobStatus === "open") setCompleting(false);
+  }, [jobStatus]);
 
-    if (m.sender?._id === currentUserId && (d.completed || d.notCompleted)) {
-      myResolution = d.completed ? "completed" : "not_completed";
-      break;
-    }
-    if (d.cancelled || (!d.completed && !d.notCompleted)) {
-      // hit a cancel, or a fresh "taken" event - round boundary, I haven't resolved this round
-      break;
-    }
-    // otherwise this was the OTHER participant's completed/notCompleted message - keep looking
-  }
+  // Have *I* already made my own Done/Not-done call for the CURRENT round?
+  const myResolution = findMyResolution(messages, currentUserId);
 
   const canReview = !!postRef && !!otherUser && myResolution !== null;
 
@@ -306,8 +304,9 @@ export function useChat(
     sendText,
     hire,
     cancel,
-    complete,
-    markNotCompleted,
+    completing,
+    startComplete,
+    submitSatisfaction,
     hasResolved: myResolution !== null,
     canReview,
     alreadyReviewed,

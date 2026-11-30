@@ -1,4 +1,4 @@
-import { Job } from "../types";
+import { Job, Satisfaction } from "../types";
 import { apiRequest } from "./client";
 
 export type JobDraft = {
@@ -13,16 +13,24 @@ export type JobDraft = {
 };
 
 export const jobsApi = {
-  create: (draft: JobDraft) => apiRequest<{ message: string; job: Job }>("/jobs", { method: "POST", body: draft }),
+  create: (draft: JobDraft) =>
+    apiRequest<{ message: string; job: Job }>("/jobs", {
+      method: "POST",
+      body: draft,
+    }),
 
   suggested: () => apiRequest<Job[]>("/jobs/suggested"),
 
-  search: (query: string) => apiRequest<Job[]>(`/jobs/search?query=${encodeURIComponent(query)}`),
+  search: (query: string) =>
+    apiRequest<Job[]>(`/jobs/search?query=${encodeURIComponent(query)}`),
 
   listOpen: () => apiRequest<Job[]>("/jobs", { auth: false }),
 
   getById: (id: string) => apiRequest<Job>(`/jobs/${id}`, { auth: false }),
 
-  updateStatus: (id: string, status: string) =>
-    apiRequest<Job>(`/jobs/${id}/status`, { method: "PUT", body: { status } }),
+  updateStatus: (id: string, status: string, satisfaction?: Satisfaction) =>
+    apiRequest<Job>(`/jobs/${id}/status`, {
+      method: "PUT",
+      body: { status, satisfaction },
+    }),
 };

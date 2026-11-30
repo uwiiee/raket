@@ -8,3 +8,4 @@ export type { PostRole } from "./usePost";
 export { useProfile } from "./useProfile";
 export { useViewProfile } from "./useViewProfile";
 export { useSearch } from "./useSearch";
+export type { SearchTab } from "./useSearch";
